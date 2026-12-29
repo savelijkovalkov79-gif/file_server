@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Файловое хранилище</title>
+<style>
+  :root {
+    --bg: #000000;
+    --card: #0d0d0f;
+    --card-2: #141417;
+    --text: #e5e7eb;
+    --muted: #8b93a1;
+    --border: #24262b;
+    --primary: #6366f1;
+    --primary-hover: #7c7ff5;
+    --primary-soft: #1a1b3a;
+    --success: #34d399;
+    --success-soft: #0f2a20;
+    --danger: #f87171;
+    --danger-soft: #2a1414;
+    --radius: 14px;
+    --shadow: 0 4px 18px rgba(0, 0, 0, .6);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .container {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 32px 20px 80px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  header h1 {
+    font-size: 28px;
+    margin: 0 0 6px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  header p {
+    color: var(--muted);
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .card-header .icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .card-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .card-header .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 2px;
+  }
+
+  /* ---------- Dropzone ---------- */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 34px 20px;
+    text-align: center;
+    transition: all .2s ease;
+    cursor: pointer;
+    background: var(--card-2);
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .dropzone .big-icon {
+    font-size: 40px;
+    margin-bottom: 8px;
+  }
+  .dropzone p {
+    margin: 4px 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .dropzone .hint {
+    font-size: 12px;
+    color: #5b6270;
+  }
+
+  /* ---------- Кнопки ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s ease;
+    background: var(--primary);
+    color: #fff;
+  }
+  .btn:hover { background: var(--primary-hover); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.secondary {
+    background: var(--card-2);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .btn.secondary:hover { background: #1c1e24; border-color: #33363d; }
+  .btn.small { padding: 7px 12px; font-size: 13px; }
+
+  /* ---------- Список выбранных файлов ---------- */
+  .selected-list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .selected-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .selected-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .selected-item .size { color: var(--muted); font-size: 12px; }
+  .selected-item .remove {
+    background: none; border: none; color: var(--danger);
+    cursor: pointer; font-size: 16px; padding: 0 4px;
+  }
+
+  /* ---------- Прогресс ---------- */
+  .progress {
+    height: 8px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 14px;
+    display: none;
+  }
+  .progress.active { display: block; }
+  .progress-bar {
+    height: 100%;
+    background: var(--primary);
+    width: 0%;
+    transition: width .2s ease;
+  }
+
+  /* ---------- Дерево файлов ---------- */
+  .tree {
+    margin-top: 6px;
+  }
+  .tree-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .15s ease;
+  }
+  .tree-row:hover { background: var(--card-2); }
+  .tree-row .twisty {
+    width: 18px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    transition: transform .15s ease;
+    flex-shrink: 0;
+  }
+  .tree-row .twisty.open { transform: rotate(90deg); }
+  .tree-row .f-icon {
+    width: 22px; text-align: center; flex-shrink: 0;
+  }
+  .tree-row .f-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tree-row .f-size { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+  .tree-row .f-actions { flex-shrink: 0; }
+  .tree-children {
+    margin-left: 24px;
+    border-left: 1px dashed var(--border);
+    padding-left: 10px;
+  }
+
+  .empty {
+    text-align: center;
+    padding: 34px 10px;
+    color: var(--muted);
+  }
+  .empty .big-icon { font-size: 40px; opacity: .4; margin-bottom: 8px; }
+
+  /* ---------- Скачивание ---------- */
+  .download-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .download-row input {
+    flex: 1;
+    min-width: 200px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card-2);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  .download-row input::placeholder { color: #5b6270; }
+  .download-row input:focus { border-color: var(--primary); }
+
+  /* ---------- Уведомления ---------- */
+  .toast-container {
+    position: fixed;
+    top: 20px; right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 1000;
+  }
+  .toast {
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: var(--shadow);
+    animation: slideIn .25s ease;
+    max-width: 340px;
+    border: 1px solid transparent;
+  }
+  .toast.success { background: var(--success-soft); color: var(--success); border-color: #1c4d3b; }
+  .toast.error   { background: var(--danger-soft);  color: var(--danger);  border-color: #4d1c1c; }
+  .toast.info    { background: var(--primary-soft); color: #a5b4fc;        border-color: #2c2d55; }
+  @keyframes slideIn {
+    from { transform: translateX(30px); opacity: 0; }
+    to   { transform: translateX(0); opacity: 1; }
+  }
+
+  /* ---------- Прочее ---------- */
+  .row-actions {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 14px; gap: 10px; flex-wrap: wrap;
+  }
+  .muted { color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 600px) {
+    .container { padding: 20px 12px 60px; }
+    .card { padding: 18px; }
+    header h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Файловое хранилище</h1>
+    <p>Загружайте файлы, папки и ZIP-архивы — и управляйте ими в одном месте</p>
+  </header>
+
+  <!-- ========== КАРТОЧКА 1: ЗАГРУЗКА ========== -->
+  <section class="card">
+    <div class="card-header">
+      <div class="icon">⬆</div>
+      <div>
+        <h2>Загрузка</h2>
+        <div class="sub">Файлы, папки или ZIP-архивы — до 2 ГБ</div>
+      </div>
+    </div>
+
+    <div id="dropzone" class="dropzone">
+      <div class="big-icon">📂</div>
+      <p><strong>Перетащите файлы или папки сюда</strong></p>
+      <p class="hint">или нажмите, чтобы выбрать</p>
+    </div>
+
+    <div class="row-actions">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn secondary small" id="pickFilesBtn">📄 Выбрать файлы</button>
+        <button class="btn secondary small" id="pickFolderBtn">📁 Выбрать папку</button>
+        <button class="btn secondary small" id="pickArchiveBtn">🗜 Выбрать ZIP</button>
+      </div>
+      <button class="btn" id="uploadBtn" disabled>Загрузить</button>
+    </div>
+
+    <!-- Скрытые input-ы -->
+    <input type="file" id="fileInput" multiple hidden>
+    <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+    <input type="file" id="archiveInput" accept=".zip" hidden>
+
+    <div id="selectedList" class="selected-list"></div>
+    <div id="progress" class="progress"><div class="progress-bar" id="progressBar"></div></div>
+  </section>
+
+  <!-- ========== КАРТОЧКА 2: ФАЙЛЫ ========== -->
+  <section class="card">
+    <div class="card-header">
+      <div class="icon">🗂</div>
+      <div>
+        <h2>Содержимое хранилища</h2>
+        <div class="sub">Все загруженные файлы и папки</div>
+      </div>
+    </div>
+
+    <div class="row-actions" style="margin-top:0; margin-bottom:8px;">
+      <span class="muted" id="filesCount"></span>
+      <button class="btn secondary small" id="refreshBtn">⟳ Обновить</button>
+    </div>
+
+    <div id="treeContainer" class="tree"></div>
+    <div id="emptyState" class="empty" style="display:none;">
+      <div class="big-icon">📭</div>
+      <div>Хранилище пусто. Загрузите первый файл выше.</div>
+    </div>
+  </section>
+
+  <!-- ========== КАРТОЧКА 3: СКАЧИВАНИЕ ========== -->
+  <section class="card">
+    <div class="card-header">
+      <div class="icon">⬇</div>
+      <div>
+        <h2>Скачать по имени</h2>
+        <div class="sub">Укажите имя файла, папки или архива</div>
+      </div>
+    </div>
+
+    <div class="download-row">
+      <input type="text" id="downloadInput" placeholder="например: photo.jpg или archive">
+      <button class="btn" id="downloadBtn">Скачать</button>
+    </div>
+    <p class="muted" style="margin-top:10px;">
+      Файл будет скачан как есть, папка — автоматически упакована в ZIP.
+    </p>
+  </section>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ========== Утилиты ==========
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' Б';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' КБ';
+  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' МБ';
+  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' ГБ';
+}
+
+function fileIcon(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const map = {
+    jpg: '🖼', jpeg: '🖼', png: '🖼', gif: '🖼', webp: '🖼', svg: '🖼',
+    pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙',
+    mp4: '🎬', avi: '🎬', mkv: '🎬', mov: '🎬',
+    mp3: '🎵', wav: '🎵', flac: '🎵',
+    zip: '🗜', rar: '🗜', '7z': '🗜', tar: '🗜', gz: '🗜',
+    txt: '📄', md: '📄', json: '📄', xml: '📄',
+    html: '🌐', css: '🎨', js: '⚙', py: '🐍',
+  };
+  return map[ext] || '📄';
+}
+
+function showToast(message, type = 'info', duration = 3500) {
+  const container = document.getElementById('toasts');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(30px)';
+    toast.style.transition = 'all .25s ease';
+    setTimeout(() => toast.remove(), 250);
+  }, duration);
+}
+
+// ========== БЛОК 1: ЗАГРУЗКА ==========
+const fileInput    = document.getElementById('fileInput');
+const folderInput  = document.getElementById('folderInput');
+const archiveInput = document.getElementById('archiveInput');
+const dropzone     = document.getElementById('dropzone');
+const selectedList = document.getElementById('selectedList');
+const uploadBtn    = document.getElementById('uploadBtn');
+const progress     = document.getElementById('progress');
+const progressBar  = document.getElementById('progressBar');
+
+// Каждый элемент: { file, kind: 'files' | 'folder' | 'archive' }
+let pending = [];
+
+function addPending(items, kind) {
+  for (const item of items) {
+    // Для папок file.name содержит имя файла, а file.webkitRelativePath — путь.
+    // Нам важно сохранить относительный путь: используем file.webkitRelativePath как filename.
+    pending.push({ file: item, kind, displayName: item.webkitRelativePath || item.name });
+  }
+  renderPending();
+}
+
+function renderPending() {
+  selectedList.innerHTML = '';
+  if (pending.length === 0) {
+    selectedList.style.display = 'none';
+    uploadBtn.disabled = true;
+    return;
+  }
+  selectedList.style.display = 'flex';
+  uploadBtn.disabled = false;
+
+  pending.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'selected-item';
+    row.innerHTML = `
+      <span class="f-icon">${p.kind === 'folder' ? '📁' : p.kind === 'archive' ? '🗜' : fileIcon(p.file.name)}</span>
+      <span class="name" title="${p.displayName}">${p.displayName}</span>
+      <span class="size">${formatSize(p.file.size)}</span>
+      <button class="remove" data-idx="${idx}" title="Убрать">✕</button>
+    `;
+    selectedList.appendChild(row);
+  });
+
+  selectedList.querySelectorAll('.remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pending.splice(parseInt(btn.dataset.idx), 1);
+      renderPending();
+    });
+  });
+}
+
+// Кнопки выбора
+document.getElementById('pickFilesBtn').onclick   = () => fileInput.click();
+document.getElementById('pickFolderBtn').onclick  = () => folderInput.click();
+document.getElementById('pickArchiveBtn').onclick = () => archiveInput.click();
+
+fileInput.onchange = () => { addPending([...fileInput.files], 'files'); fileInput.value = ''; };
+folderInput.onchange = () => { addPending([...folderInput.files], 'folder'); folderInput.value = ''; };
+archiveInput.onchange = () => { addPending([...archiveInput.files], 'archive'); archiveInput.value = ''; };
+
+// Drag & Drop
+dropzone.onclick = () => fileInput.click();
+['dragenter', 'dragover'].forEach(evt =>
+  dropzone.addEventListener(evt, e => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  })
+);
+['dragleave', 'drop'].forEach(evt =>
+  dropzone.addEventListener(evt, e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+  })
+);
+
+dropzone.addEventListener('drop', async (e) => {
+  const items = e.dataTransfer.items;
+  if (!items) return;
+  // Используем webkitGetAsEntry для поддержки папок
+  const collected = [];
+  const entries = [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry());
+  await Promise.all(entries.map(entry => collectEntry(entry, collected)));
+  if (collected.length) {
+    addPending(collected.map(c => c.file), 'folder');
+  }
+});
+
+// Рекурсивный обход папок при drop
+async function collectEntry(entry, out) {
+  if (!entry) return;
+  if (entry.isFile) {
+    const file = await new Promise(res => entry.file(res));
+    // Прокидываем относительный путь через webkitRelativePath-подобное поле
+    Object.defineProperty(file, 'webkitRelativePath', {
+      value: out._root ? `${out._root}/${entry.fullPath.replace(/^\//, '')}` : entry.fullPath.replace(/^\//, '')
+    });
+    out.push({ file });
+  } else if (entry.isDirectory) {
+    if (!out._root) {
+      out._root = entry.name;
+    }
+    const reader = entry.createReader();
+    const readAll = () => new Promise(res => {
+      const all = [];
+      const read = () => reader.readEntries(batch => {
+        if (batch.length === 0) res(all);
+        else { all.push(...batch); read(); }
+      }, () => res(all));
+      read();
+    });
+    const children = await readAll();
+    for (const child of children) {
+      await collectEntry(child, out);
+    }
+  }
+}
+
+// Отправка
+uploadBtn.onclick = () => {
+  if (pending.length === 0) return;
+
+  uploadBtn.disabled = true;
+  uploadBtn.textContent = 'Загрузка…';
+  progress.classList.add('active');
+  progressBar.style.width = '0%';
+
+  const formData = new FormData();
+  pending.forEach(p => {
+    if (p.kind === 'folder') {
+      // Для папок важно передать относительный путь как filename
+      formData.append('folder', p.file, p.displayName);
+    } else if (p.kind === 'archive') {
+      formData.append('archive', p.file, p.file.name);
+    } else {
+      formData.append('files', p.file, p.file.name);
+    }
+  });
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/upload');
+
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      progressBar.style.width = pct + '%';
+    }
+  };
+
+  xhr.onload = () => {
+    progress.classList.remove('active');
+    uploadBtn.disabled = false;
+    uploadBtn.textContent = 'Загрузить';
+    try {
+      const res = JSON.parse(xhr.responseText);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        let msg = `Готово! Сохранено файлов: ${res.saved_files}`;
+        if (res.saved_archives) msg += ` (архивов: ${res.saved_archives})`;
+        showToast(msg, 'success');
+        if (res.errors && res.errors.length) {
+          showToast(`Ошибок: ${res.errors.length}`, 'error');
+          console.warn('Ошибки:', res.errors);
+        }
+        pending = [];
+        renderPending();
+        loadTree();
+      } else {
+        showToast(res.error || 'Ошибка загрузки', 'error');
+      }
+    } catch (err) {
+      showToast('Некорректный ответ сервера', 'error');
+    }
+  };
+
+  xhr.onerror = () => {
+    progress.classList.remove('active');
+    uploadBtn.disabled = false;
+    uploadBtn.textContent = 'Загрузить';
+    showToast('Сетевая ошибка при загрузке', 'error');
+  };
+
+  xhr.send(formData);
+};
+
+// ========== БЛОК 2: ДЕРЕВО ФАЙЛОВ ==========
+const treeContainer = document.getElementById('treeContainer');
+const emptyState    = document.getElementById('emptyState');
+const filesCount    = document.getElementById('filesCount');
+
+function renderTree(root) {
+  treeContainer.innerHTML = '';
+
+  if (!root.children || root.children.length === 0) {
+    emptyState.style.display = 'block';
+    filesCount.textContent = '';
+    return;
+  }
+  emptyState.style.display = 'none';
+
+  // Считаем общее число файлов
+  let totalFiles = 0;
+  (function count(node) {
+    if (node.type === 'file') totalFiles++;
+    else (node.children || []).forEach(count);
+  })(root);
+  filesCount.textContent = `Файлов: ${totalFiles}`;
+
+  treeContainer.appendChild(renderNode(root, 0));
+}
+
+function renderNode(node, depth) {
+  const wrapper = document.createElement('div');
+
+  const row = document.createElement('div');
+  row.className = 'tree-row';
+
+  if (node.type === 'directory') {
+    const twisty = document.createElement('span');
+    twisty.className = 'twisty';
+    twisty.textContent = '▶';
+    row.appendChild(twisty);
+
+    const icon = document.createElement('span');
+    icon.className = 'f-icon';
+    icon.textContent = '📁';
+    row.appendChild(icon);
+
+    const name = document.createElement('span');
+    name.className = 'f-name';
+    name.textContent = node.name;
+    row.appendChild(name);
+
+    const actions = document.createElement('span');
+    actions.className = 'f-actions';
+    const btn = document.createElement('button');
+    btn.className = 'btn secondary small';
+    btn.textContent = 'Скачать ZIP';
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      downloadPath(node.path);
+    };
+    actions.appendChild(btn);
+    row.appendChild(actions);
+
+    const childrenDiv = document.createElement('div');
+    childrenDiv.className = 'tree-children';
+    childrenDiv.style.display = 'none';
+    (node.children || []).forEach(child => childrenDiv.appendChild(renderNode(child, depth + 1)));
+
+    row.onclick = () => {
+      const open = childrenDiv.style.display === 'block';
+      childrenDiv.style.display = open ? 'none' : 'block';
+      twisty.classList.toggle('open', !open);
+    };
+
+    wrapper.appendChild(row);
+    wrapper.appendChild(childrenDiv);
+  } else {
+    // Файл
+    const spacer = document.createElement('span');
+    spacer.style.width = '18px';
+    row.appendChild(spacer);
+
+    const icon = document.createElement('span');
+    icon.className = 'f-icon';
+    icon.textContent = fileIcon(node.name);
+    row.appendChild(icon);
+
+    const name = document.createElement('span');
+    name.className = 'f-name';
+    name.textContent = node.name;
+    row.appendChild(name);
+
+    const size = document.createElement('span');
+    size.className = 'f-size';
+    size.textContent = formatSize(node.size);
+    row.appendChild(size);
+
+    const actions = document.createElement('span');
+    actions.className = 'f-actions';
+    const btn = document.createElement('button');
+    btn.className = 'btn secondary small';
+    btn.textContent = 'Скачать';
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      downloadPath(node.path);
+    };
+    actions.appendChild(btn);
+    row.appendChild(actions);
+
+    wrapper.appendChild(row);
+  }
+
+  return wrapper;
+}
+
+async function loadTree() {
+  try {
+    const res = await fetch('/files?tree=1');
+    const data = await res.json();
+    renderTree(data);
+  } catch (err) {
+    showToast('Не удалось загрузить список файлов', 'error');
+  }
+}
+
+document.getElementById('refreshBtn').onclick = () => {
+  loadTree();
+  showToast('Список обновлён', 'info', 1500);
+};
+
+// ========== БЛОК 3: СКАЧИВАНИЕ ==========
+const downloadInput = document.getElementById('downloadInput');
+
+function downloadPath(path) {
+  window.location.href = `/download/${encodeURIComponent(path)}`;
+}
+
+document.getElementById('downloadBtn').onclick = () => {
+  const name = downloadInput.value.trim();
+  if (!name) {
+    showToast('Введите имя файла или папки', 'error');
+    return;
+  }
+  downloadPath(name);
+};
+
+downloadInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('downloadBtn').click();
+});
+
+// ========== Старт ==========
+renderPending();
+loadTree();
+</script>
+</body>
+</html>
